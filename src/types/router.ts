@@ -3,7 +3,7 @@ export type DifficultyBand = "easy" | "medium" | "hard";
 export type RoutingMode = "heuristic" | "llm_classifier" | "cascade";
 export type HardCapBehavior = "cheap_only" | "reject";
 export type BudgetMode = "normal" | "throttled" | "capped";
-export type LogStatus = "success" | "fallback" | "rejected" | "error";
+export type LogStatus = "success" | "fallback" | "rejected" | "blocked" | "error";
 export type ProviderName = "openai" | "anthropic" | "mock";
 
 export interface ModelPricingSpec {
@@ -26,6 +26,7 @@ export interface RoutingPolicy {
   difficultyThresholdHigh: number;
   routingMode: RoutingMode;
   cascadeEnabled: boolean;
+  guardrailsEnabled: boolean;
   cheapModel: string;
   midModel: string;
   expertModel: string;
@@ -67,7 +68,14 @@ export interface RouterLog {
 export interface AlertEvent {
   id: string;
   createdAt: string;
-  type: "soft_cap_warning" | "hard_cap_reached" | "provider_fallback" | "high_cost_spike" | "rate_limit";
+  type:
+    | "soft_cap_warning"
+    | "hard_cap_reached"
+    | "provider_fallback"
+    | "high_cost_spike"
+    | "rate_limit"
+    | "guardrail_blocked"
+    | "pii_redacted";
   severity: "info" | "warning" | "critical";
   message: string;
   metadata?: Record<string, unknown>;
@@ -106,6 +114,13 @@ export interface RouteQueryResponse {
     effectiveThresholds: {
       mid: number;
       high: number;
+    };
+    guardrail: {
+      enabled: boolean;
+      blocked: boolean;
+      stage?: "input" | "output";
+      categories: string[];
+      redactions: number;
     };
   };
   usage: {
@@ -155,6 +170,7 @@ export interface AnalyticsSummary {
     avgLatencyMs: number;
     avgQualityPct: number;
     escalationRatePct: number;
+    blockedRequests: number;
   };
   tierDistribution: Array<{
     tier: ModelTier;

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsc -p tsconfig.test.json && node --require ./tests/register-alias.cjs --test .test-dist/tests/difficulty.test.js .test-dist/tests/budget.test.js .test-dist/tests/router-engine.test.js"
+    "test": "tsc -p tsconfig.test.json && node --require ./tests/register-alias.cjs --test .test-dist/tests/difficulty.test.js .test-dist/tests/budget.test.js .test-dist/tests/guardrails.test.js .test-dist/tests/router-engine.test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

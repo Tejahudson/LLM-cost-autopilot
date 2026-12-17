@@ -25,7 +25,10 @@ export async function buildAnalyticsSummary(
   const logs = await storage.getLogs(120);
   const alerts = await storage.getAlerts(25);
 
-  const validLogs = logs.filter((l) => l.status !== "rejected");
+  const blockedRequests = logs.filter((l) => l.status === "blocked").length;
+  const validLogs = logs.filter(
+    (l) => l.status !== "rejected" && l.status !== "blocked"
+  );
   const totalRequests = validLogs.length;
   const totalCostUsd = validLogs.reduce((acc, l) => acc + l.costUsd, 0);
   const baselineCostUsd = validLogs.reduce(
@@ -137,6 +140,7 @@ export async function buildAnalyticsSummary(
       avgLatencyMs,
       avgQualityPct: Number(avgQualityPct.toFixed(1)),
       escalationRatePct: Number(escalationRatePct.toFixed(1)),
+      blockedRequests,
     },
     tierDistribution,
     heatmap,

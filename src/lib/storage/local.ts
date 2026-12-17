@@ -29,6 +29,7 @@ export function getDefaultPolicy(): RoutingPolicy {
     difficultyThresholdHigh: Number(process.env.DIFFICULTY_THRESHOLD_HIGH ?? 0.78),
     routingMode: "heuristic",
     cascadeEnabled: true,
+    guardrailsEnabled: true,
     cheapModel: "gpt-4o-mini",
     midModel: "claude-3-5-haiku-latest",
     expertModel: "gpt-4.1",

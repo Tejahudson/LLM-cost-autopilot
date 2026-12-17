@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS routing_policies (
   difficulty_threshold_high NUMERIC(4, 3) NOT NULL DEFAULT 0.780,
   routing_mode TEXT NOT NULL DEFAULT 'heuristic' CHECK (routing_mode IN ('heuristic', 'llm_classifier', 'cascade')),
   cascade_enabled BOOLEAN NOT NULL DEFAULT true,
+  guardrails_enabled BOOLEAN NOT NULL DEFAULT true,
   cheap_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
   mid_model TEXT NOT NULL DEFAULT 'claude-3-5-haiku-latest',
   expert_model TEXT NOT NULL DEFAULT 'gpt-4.1',
@@ -49,7 +50,7 @@ CREATE TABLE IF NOT EXISTS router_logs (
   latency_ms INTEGER NOT NULL DEFAULT 0,
   quality_score NUMERIC(4, 3),
   budget_mode TEXT NOT NULL DEFAULT 'normal' CHECK (budget_mode IN ('normal', 'throttled', 'capped')),
-  status TEXT NOT NULL DEFAULT 'success' CHECK (status IN ('success', 'fallback', 'rejected', 'error')),
+  status TEXT NOT NULL DEFAULT 'success' CHECK (status IN ('success', 'fallback', 'rejected', 'blocked', 'error')),
   error_message TEXT
 );
 

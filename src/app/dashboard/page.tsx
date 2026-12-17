@@ -180,7 +180,10 @@ export default function DashboardPage() {
                   {data.totals.escalationRatePct.toFixed(1)}%
                 </div>
                 <div className="mt-1 text-xs text-slate-400">
-                  Auto-upgrades low-confidence cheap responses
+                  Auto-upgrades cheap responses •{" "}
+                  <span className="text-rose-300">
+                    {data.totals.blockedRequests} blocked by guardrails
+                  </span>
                 </div>
               </div>
             </div>
@@ -259,6 +262,11 @@ export default function DashboardPage() {
                                 ↑ escalated
                               </span>
                             )}
+                            {log.status === "blocked" && (
+                              <span className="ml-1.5 rounded bg-rose-500/20 px-1 py-0.5 text-[10px] font-medium text-rose-300">
+                                BLOCKED
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 pr-3">
                             <div className="flex items-center gap-1.5">
@@ -269,12 +277,18 @@ export default function DashboardPage() {
                             </div>
                           </td>
                           <td className="py-2.5 pr-3">
-                            <div className="flex items-center gap-1.5">
-                              <TierBadge tier={log.modelTier} />
-                              <span className="font-mono text-[11px] text-slate-300">
-                                {log.chosenModel}
+                            {log.status === "blocked" ? (
+                              <span className="rounded border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] text-rose-300">
+                                guardrail
                               </span>
-                            </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <TierBadge tier={log.modelTier} />
+                                <span className="font-mono text-[11px] text-slate-300">
+                                  {log.chosenModel}
+                                </span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-2.5 pr-3 font-mono text-emerald-400">
                             ${log.costUsd.toFixed(5)}

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { HARDENED_SYSTEM_PROMPT } from "@/lib/guardrails";
 import type { ProviderCallResult } from "./types";
 
 export async function callAnthropicModel(
@@ -21,8 +22,7 @@ export async function callAnthropicModel(
   const response = await client.messages.create({
     model,
     max_tokens: 1024,
-    system:
-      "You are a concise, accurate assistant behind an intelligent LLM Cost Autopilot gateway. Answer clearly and directly.",
+    system: HARDENED_SYSTEM_PROMPT,
     messages: [{ role: "user", content: userContent }],
   });
 

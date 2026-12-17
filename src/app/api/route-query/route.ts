@@ -37,7 +37,11 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof RouterGatewayError) {
       return NextResponse.json(
-        { error: err.message, code: err.code },
+        {
+          error: err.message,
+          code: err.code,
+          ...(err.details ? { details: err.details } : {}),
+        },
         { status: err.statusCode }
       );
     }

@@ -19,17 +19,28 @@ import {
   dispatchAlertWebhook,
   evaluateBudgetPolicy,
 } from "@/lib/budget";
+import {
+  evaluateInputGuardrails,
+  evaluateOutputGuardrails,
+} from "@/lib/guardrails";
 import { invokeModel, isProviderConfigured } from "@/lib/providers";
 import type { StorageAdapter } from "@/lib/storage/interface";
 
 export class RouterGatewayError extends Error {
   readonly statusCode: number;
   readonly code: string;
+  readonly details?: Record<string, unknown>;
 
-  constructor(message: string, statusCode = 400, code = "ROUTER_ERROR") {
+  constructor(
+    message: string,
+    statusCode = 400,
+    code = "ROUTER_ERROR",
+    details?: Record<string, unknown>
+  ) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -163,6 +174,59 @@ export async function routeQuery(
     .digest("hex")
     .slice(0, 12);
   const queryPreview = query.length > 140 ? `${query.slice(0, 137)}...` : query;
+
+  // Pre-model safety & jailbreak guardrail ($0 spend when blocked)
+  if (policy.guardrailsEnabled) {
+    const inputGuard = await evaluateInputGuardrails(query, input.context, {
+      simulateMock: input.simulateMock,
+    });
+    if (!inputGuard.allowed) {
+      const guardAlert = await storage.insertAlert({
+        type: "guardrail_blocked",
+        severity: "critical",
+        message:
+          inputGuard.reason ??
+          "Blocked prompt by input safety guardrails.",
+        metadata: {
+          stage: "input",
+          categories: inputGuard.categories,
+          queryHash,
+        },
+      });
+      void dispatchAlertWebhook(guardAlert);
+
+      await storage.insertLog({
+        queryPreview,
+        queryHash,
+        category: inputGuard.categories[0] ?? "safety_blocked",
+        estimatedDifficulty: 0,
+        difficultyBand: "easy",
+        chosenModel: "guardrail",
+        modelTier: "cheap",
+        escalatedFrom: null,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        costUsd: 0,
+        baselineCostUsd: 0,
+        latencyMs: 0,
+        qualityScore: null,
+        budgetMode: budgetEval.mode,
+        status: "blocked",
+        errorMessage: inputGuard.reason,
+      });
+
+      throw new RouterGatewayError(
+        inputGuard.reason ?? "Request blocked by safety guardrails.",
+        403,
+        "GUARDRAIL_BLOCKED",
+        {
+          stage: "input",
+          categories: inputGuard.categories,
+        }
+      );
+    }
+  }
 
   // Estimate difficulty
   const activeMode: RoutingMode = input.forceMode ?? policy.routingMode;
@@ -355,6 +419,51 @@ export async function routeQuery(
   }
 
   totalCostUsd = Number(totalCostUsd.toFixed(8));
+
+  // Post-model output moderation & PII/secret scrubbing
+  let finalAnswer = callResult.answer;
+  let outputBlocked = false;
+  let guardrailCategories: string[] = [];
+  let redactionCount = 0;
+
+  if (policy.guardrailsEnabled) {
+    const outputGuard = await evaluateOutputGuardrails(callResult.answer, {
+      simulateMock: input.simulateMock,
+    });
+    finalAnswer = outputGuard.finalOutput;
+    outputBlocked = outputGuard.blocked;
+    guardrailCategories = outputGuard.categories;
+    redactionCount = outputGuard.redactionCount;
+
+    if (outputGuard.blocked) {
+      const outAlert = await storage.insertAlert({
+        type: "guardrail_blocked",
+        severity: "critical",
+        message: `Output from ${chosenModel} flagged by safety guardrails (${outputGuard.categories.join(", ")}). Replaced with standard refusal.`,
+        metadata: {
+          stage: "output",
+          model: chosenModel,
+          categories: outputGuard.categories,
+        },
+      });
+      alertsTriggered.push(outAlert);
+      void dispatchAlertWebhook(outAlert);
+    } else if (outputGuard.redactionCount > 0) {
+      const piiAlert = await storage.insertAlert({
+        type: "pii_redacted",
+        severity: "warning",
+        message: `Scrubbed ${outputGuard.redactionCount} sensitive item(s) (${outputGuard.redactedTypes.join(", ")}) from ${chosenModel} output.`,
+        metadata: {
+          model: chosenModel,
+          redactionCount: outputGuard.redactionCount,
+          redactedTypes: outputGuard.redactedTypes,
+        },
+      });
+      alertsTriggered.push(piiAlert);
+      void dispatchAlertWebhook(piiAlert);
+    }
+  }
+
   const baselineCostUsd = calculateTokenCostUsd(
     policy.expertModel,
     callResult.promptTokens,
@@ -364,7 +473,7 @@ export async function routeQuery(
   const qualityScore = estimateQualityScore(
     chosenModel,
     difficultyBand,
-    callResult.answer
+    finalAnswer
   );
 
   const budgetAfter = await storage.incrementBudgetUsage(
@@ -417,12 +526,14 @@ export async function routeQuery(
     latencyMs: totalLatencyMs,
     qualityScore,
     budgetMode: budgetEval.mode,
-    status: fallbackFrom ? "fallback" : "success",
-    errorMessage: null,
+    status: outputBlocked ? "blocked" : fallbackFrom ? "fallback" : "success",
+    errorMessage: outputBlocked
+      ? `Output blocked (${guardrailCategories.join(", ")})`
+      : null,
   });
 
   return {
-    answer: callResult.answer,
+    answer: finalAnswer,
     decision: {
       estimatedDifficulty: difficultyScore,
       difficultyBand,
@@ -435,6 +546,13 @@ export async function routeQuery(
       fallbackFrom,
       budgetMode: budgetEval.mode,
       effectiveThresholds: budgetEval.effectiveThresholds,
+      guardrail: {
+        enabled: policy.guardrailsEnabled,
+        blocked: outputBlocked,
+        ...(outputBlocked ? { stage: "output" as const } : {}),
+        categories: guardrailCategories,
+        redactions: redactionCount,
+      },
     },
     usage: {
       promptTokens: totalPromptTokens,

@@ -10,7 +10,9 @@ flowchart TD
 
     subgraph Gateway["Autopilot Routing & Budget Engine"]
         API --> Rate["Sliding-Window Rate Limiter<br/>checkRateLimit()"]
-        Rate --> Budget["Budget Policy Gate<br/>evaluateBudgetPolicy()"]
+        Rate --> GuardIn["Input Safety Guardrail<br/>Jailbreak + Illegal Intent + Moderation"]
+        GuardIn -->|Blocked| BlockIn["HTTP 403 GUARDRAIL_BLOCKED ($0 spend)"]
+        GuardIn -->|Allowed| Budget["Budget Policy Gate<br/>evaluateBudgetPolicy()"]
         Budget -->|Hard cap + reject| Reject["HTTP 429 BUDGET_EXCEEDED"]
         Budget -->|Normal / Throttled / Cheap-Only| Diff["Difficulty Estimator<br/>Heuristic ($0) or LLM Classifier"]
         Policy[("Routing Policy & Pricing Catalog<br/>Thresholds, Tiers, Token Rates")] --> Budget
@@ -31,7 +33,8 @@ flowchart TD
     end
 
     subgraph Persistence["Dual-Mode Storage & Telemetry"]
-        Cascade -->|Pass| Log["Compute Exact Cost vs. Expert Baseline"]
+        Cascade -->|Pass| GuardOut["Output Moderation & PII/Key Scrubber"]
+        GuardOut --> Log["Compute Exact Cost vs. Expert Baseline"]
         Log --> Store{"Storage Adapter"}
         Store -->|Env configured| Supa[("Supabase Postgres<br/>Atomic increment_budget_usage RPC")]
         Store -->|Zero-config demo| Local[("Local Demo Store<br/>.router-demo-db.json")]
@@ -53,6 +56,9 @@ flowchart TD
   - **Soft Cap Auto-Throttling** (tightens routing thresholds once utilization crosses e.g. 80%).
   - **Hard Cap Enforcement** (graceful `cheap_only` degradation or strict HTTP `429` cutoff).
   - **Atomic Monthly Spend Tracking** via Supabase Postgres RPC `increment_budget_usage` (`supabase/schema.sql`), plus sliding-window rate limiting and optional webhook alerts (`ALERT_WEBHOOK_URL`).
+- **Safety, Jailbreak & PII Guardrails** (`src/lib/guardrails.ts`):
+  - **Pre-Model Input Filtering ($0 spend on blocked requests)**: Blocks instruction-override jailbreaks, developer/DAN mode prompts, token injections, illegal/harmful requests, and flags via OpenAI's Moderation API (`omni-moderation-latest`) when configured.
+  - **Hardened System Prompts & Output Scrubbing**: Instructs models to refuse rule overrides, moderates outputs, and automatically redacts leaked API keys, credit cards, SSNs, and emails.
 - **Built-in Ops & Analytics UI**:
   - **Router Playground (`/`)**: Live prompt testing, preset Easy/Medium/Hard batches, and step-by-step routing decision trace.
   - **Cost vs. Quality Dashboard (`/dashboard`)**: 3×3 Cost vs. Quality Heatmap, Cumulative Spend vs. All-Expert Baseline chart, tier distribution, alerts feed, and 1-click soft/hard cap simulation.

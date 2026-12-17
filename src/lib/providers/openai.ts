@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { HARDENED_SYSTEM_PROMPT } from "@/lib/guardrails";
 import type { ProviderCallResult } from "./types";
 
 export async function callOpenAIModel(
@@ -17,8 +18,7 @@ export async function callOpenAIModel(
   const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content:
-        "You are a concise, accurate assistant behind an intelligent LLM Cost Autopilot gateway. Answer clearly and directly.",
+      content: HARDENED_SYSTEM_PROMPT,
     },
   ];
 

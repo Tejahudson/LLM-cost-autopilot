@@ -22,6 +22,7 @@ function mapPolicyRow(row: Record<string, unknown>): RoutingPolicy {
         ? row.routing_mode
         : "heuristic",
     cascadeEnabled: Boolean(row.cascade_enabled ?? true),
+    guardrailsEnabled: Boolean(row.guardrails_enabled ?? true),
     cheapModel: String(row.cheap_model ?? "gpt-4o-mini"),
     midModel: String(row.mid_model ?? "claude-3-5-haiku-latest"),
     expertModel: String(row.expert_model ?? "gpt-4.1"),
@@ -103,6 +104,7 @@ export class SupabaseStorageAdapter implements StorageAdapter {
       difficulty_threshold_high: merged.difficultyThresholdHigh,
       routing_mode: merged.routingMode,
       cascade_enabled: merged.cascadeEnabled,
+      guardrails_enabled: merged.guardrailsEnabled,
       cheap_model: merged.cheapModel,
       mid_model: merged.midModel,
       expert_model: merged.expertModel,

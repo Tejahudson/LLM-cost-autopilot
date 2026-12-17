@@ -244,6 +244,25 @@ export default function PoliciesPage() {
                     </p>
                   </div>
                 </label>
+
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={policy.guardrailsEnabled}
+                    onChange={(e) =>
+                      setPolicy({ ...policy, guardrailsEnabled: e.target.checked })
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-500"
+                  />
+                  <div>
+                    <div className="font-medium text-white">
+                      Enable Safety, Jailbreak &amp; PII Guardrails
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      Blocks jailbreaks and illegal requests pre-model ($0 spent), moderates outputs, and scrubs leaked PII/API keys.
+                    </p>
+                  </div>
+                </label>
               </section>
             </div>
 
