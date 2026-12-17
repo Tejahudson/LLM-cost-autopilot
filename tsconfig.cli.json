@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".cli-dist",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2022",
+    "rootDir": "."
+  },
+  "include": ["src/types/**/*.ts", "src/lib/**/*.ts", "src/cli/**/*.ts"],
+  "exclude": ["node_modules", ".next"]
+}
