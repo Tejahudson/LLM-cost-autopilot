@@ -8,6 +8,6 @@
     "target": "ES2022",
     "rootDir": "."
   },
-  "include": ["src/types/**/*.ts", "src/lib/**/*.ts", "tests/**/*.ts"],
+  "include": ["src/types/**/*.ts", "src/lib/**/*.ts", "src/cli/**/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules", ".next"]
 }
