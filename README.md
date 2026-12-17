@@ -59,10 +59,11 @@ flowchart TD
 - **Safety, Jailbreak & PII Guardrails** (`src/lib/guardrails.ts`):
   - **Pre-Model Input Filtering ($0 spend on blocked requests)**: Blocks instruction-override jailbreaks, developer/DAN mode prompts, token injections, illegal/harmful requests, and flags via OpenAI's Moderation API (`omni-moderation-latest`) when configured.
   - **Hardened System Prompts & Output Scrubbing**: Instructs models to refuse rule overrides, moderates outputs, and automatically redacts leaked API keys, credit cards, SSNs, and emails.
-- **Built-in Ops & Analytics UI**:
+- **Built-in Ops & Analytics UI & Terminal CLI**:
   - **Router Playground (`/`)**: Live prompt testing, preset Easy/Medium/Hard batches, and step-by-step routing decision trace.
   - **Cost vs. Quality Dashboard (`/dashboard`)**: 3×3 Cost vs. Quality Heatmap, Cumulative Spend vs. All-Expert Baseline chart, tier distribution, alerts feed, and 1-click soft/hard cap simulation.
   - **Budgets & Policies (`/policies`)**: Live configuration of monthly budget, soft/hard caps, thresholds, and model tier mappings.
+  - **Standalone Terminal CLI (`src/cli/`)**: Interactive REPL and one-shot terminal commands (`ask`, `status`, `policy`, `reset`) sharing the same `.env.local` keys and storage adapter.
 
 ## Quick Start (Local Demo Mode)
 
@@ -73,7 +74,19 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`, or use the standalone **Terminal CLI** directly without a browser:
+
+```bash
+# Interactive terminal REPL
+npm run cli
+
+# One-shot commands
+npm run cli -- ask "What is 144 / 12?"
+npm run cli -- ask "Compare Redis INCRBY vs Postgres locks" --mode cascade
+npm run cli -- status
+npm run cli -- policy
+npm run cli -- reset
+```
 
 ## Connecting Supabase & Live LLM Providers
 
@@ -85,6 +98,8 @@ Open `http://localhost:3000`.
 
 ## Scripts
 
+- `npm run cli` — Start the interactive Terminal CLI REPL (or pass `ask`, `status`, `policy`, `reset`).
+- `npm run cli:build` — Compile the standalone CLI bundle to `.cli-dist/`.
 - `npm test` — Run unit and integration tests (`node --test`).
 - `npm run lint` — Run Next.js ESLint checks.
 - `npm run build` — Create production build.
